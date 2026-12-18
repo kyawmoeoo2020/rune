@@ -355,8 +355,8 @@ impl RuntimeCore {
                 elements.push(ElementInfo {
                     backdrop_blur: 0.0, stuck: 0.0, stuck_xy: [0.0; 2],
                     material_fallback: false,
-                    border_color: None,
-                    description: None,
+                    border_color: None, border_bottom: None, displayed_text: None, description: None,
+                    keyboard_dismiss_mode: Default::default(), ignores_invert_colors: None, scroll_snap_type: Default::default(), scroll_snap_align: Default::default(), scroll_snap_stop: Default::default(), scroll_snap_margin: [0.0; 4], scroll_padding: None,
                     inset: [0.0; 4], margin: [0.0; 4], layout: None, memo: None,
                     text_size: None,
                     wrap: false,

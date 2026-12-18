@@ -309,6 +309,13 @@ impl RuntimeCore {
                                 // A text built from several (a rolling label's glyphs) reads as its label.
                                 None => (!secure).then(|| n.label.as_deref().map(str::to_owned)).flatten().filter(|_| n.role() == "text"),
                             },
+                            displayed_text: match &n.text() {
+                                Some(t) => (!secure).then(|| {
+                                    let content = t.display_str(n.input.as_deref());
+                                    n.elided.map_or_else(|| content.to_owned(), |e| e.drawn_text(t, content))
+                                }),
+                                None => (!secure).then(|| n.label.as_deref().map(str::to_owned)).flatten().filter(|_| n.role() == "text"),
+                            },
                             rect,
                             target: [n.target[0], n.target[1], n.target[2] - n.target[0], n.target[3] - n.target[1]],
                             opacity: flight.map_or_else(|| self.paint.inh_scratch.get(i).map_or(p.opacity, |h| h.opacity), |f| f.target_alpha),
@@ -320,6 +327,7 @@ impl RuntimeCore {
                             fill: self.color(n.id, P_FILL, n.vis.fill),
                             effective_fill: self.effective_surface_fill(i),
                             border_color: (n.vis.border_width() > 0.0).then(|| self.color(n.id, P_BORDER, n.vis.border())),
+                            border_bottom: (n.vis.border_width() > 0.0).then(|| n.vis.border_bottom.map(|b| self.color(n.id, P_BORDER_BOTTOM, b))).flatten(),
                             text_color: paint_tracks::text_color(n)
                                 .map(|c| paint_tracks::group_tint(n, self.color(n.id, P_TEXT, c), group_lit(&self.scene, n, self.paint.inh_scratch.get(i).map_or(0.0, |h| self.paint.inh_mod_of(h).group)))),
                             text_style: n.text_spec().map(|spec| {
@@ -349,6 +357,13 @@ impl RuntimeCore {
                             text_cut: !secure && n.text_cut(&self.tree.tables, s),
                             clips: n.scroll.is_some() || n.vis.clip.is_some() || n.vis.clip_radius.is_some() || !p.mask.is_none(),
                             scroll_axes: [n.scroll.is_some() && n.scroll_axes.x(), n.scroll.is_some() && n.scroll_axes.y()],
+                            keyboard_dismiss_mode: n.scroll_edges.keyboard_dismiss,
+                            ignores_invert_colors: n.vis.cold.get().and_then(|c| c.ignores_invert_colors),
+                            scroll_snap_type: n.cold.get().and_then(|c| c.scroll_snap.as_deref()).map_or_else(Default::default, |s| s.snap_type),
+                            scroll_snap_align: n.cold.get().and_then(|c| c.scroll_snap.as_deref()).map_or_else(Default::default, |s| [s.align_x, s.align_y]),
+                            scroll_snap_stop: n.cold.get().and_then(|c| c.scroll_snap.as_deref()).map_or_else(Default::default, |s| s.stop),
+                            scroll_snap_margin: n.cold.get().and_then(|c| c.scroll_snap.as_deref()).map_or([0.0; 4], |s| s.margin),
+                            scroll_padding: n.cold.get().and_then(|c| c.scroll_snap.as_deref()).and_then(|s| s.padding),
                             raised: n.vis_flags.raise(),
                             hover: if (n.focus.highlight.is_some() && self.highlight_visible(i)) || (n.focus.fill.is_some() && self.focus_ring_visible(i)) { 1.0 }
                                 else { self.scene.get(n.id, P_HOVER).unwrap_or(0.0) },
@@ -399,10 +414,10 @@ impl RuntimeCore {
                 trace_namespace: None,
                 loop_phase: None,
                 focusable: false, focused: false, focus_visible: false, inert: true, disabled: false, exiting: false, flying: true,
-                key: Some(path.clone()), test_id: None, path, role: "text", label: None, accessible_name: None, text: None,
+                key: Some(path.clone()), test_id: None, path, role: "text", label: None, accessible_name: None, text: None, displayed_text: None,
                 rect: [r.x, r.y, r.w, r.h], target: [t.x, t.y, t.w, t.h],
-                opacity: f.source_alpha, layer_opacity: 1.0, scale: 1.0, blur: 0.0, backdrop_blur: 0.0, radius: 0.0, fill: Color::TRANSPARENT, effective_fill: None, border_color: None, text_color: None, text_style: None,
-                inset: [0.0; 4], margin: [0.0; 4], layout: None, memo: None, text_size: None, wrap: false, truncate: false, text_cut: false, clips: false, scroll_axes: [false, false], raised: false,
+                opacity: f.source_alpha, layer_opacity: 1.0, scale: 1.0, blur: 0.0, backdrop_blur: 0.0, radius: 0.0, fill: Color::TRANSPARENT, effective_fill: None, border_color: None, border_bottom: None, text_color: None, text_style: None,
+                inset: [0.0; 4], margin: [0.0; 4], layout: None, memo: None, text_size: None, wrap: false, truncate: false, text_cut: false, clips: false, scroll_axes: [false, false], keyboard_dismiss_mode: Default::default(), ignores_invert_colors: None, scroll_snap_type: Default::default(), scroll_snap_align: Default::default(), scroll_snap_stop: Default::default(), scroll_snap_margin: [0.0; 4], scroll_padding: None, raised: false,
                 hover: 0.0, press: 0.0, moving: true, parent: None,
                 visible: [r.x.max(c[0]), r.y.max(c[1]), (r.edges()[2].min(c[2]) - r.x.max(c[0])).max(0.0),
                     (r.edges()[3].min(c[3]) - r.y.max(c[1])).max(0.0)],

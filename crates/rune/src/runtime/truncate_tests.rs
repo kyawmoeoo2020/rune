@@ -867,3 +867,58 @@ fn truncate_middle_with_cold_alloc_cache_isolation_links_and_max_lines() {
     assert_eq!(ea1.ellipsis_len, 3);
     assert_ne!(node_by(&rt, "a").epoch, epoch_before);
 }
+
+#[test]
+fn truncate_middle_with_guards_path_and_element_info_displayed_text() {
+    use crate::MiddleTruncate;
+
+    const FILE: &str = "quarterly_financial_report_v3.pdf";
+    const PATH: &str = "src/components/navigation/sidebar/Button.tsx";
+    let opts = MiddleTruncate::tail(7).ellipsis("...");
+    let tail_w = crate::text::advance("..._v3.pdf", style());
+    let full_w = crate::text::advance(FILE, style());
+
+    let mut rt = Runtime::new(
+        (),
+        |_, _| {
+            col()
+                .w(400.0)
+                .child(crate::text(FILE).key("full").w(full_w + 40.0).font(style()).truncate_middle_with(opts.clone()))
+                .child(crate::text(FILE).key("unguarded").w(tail_w + 2.0).font(style()).truncate_middle_with(opts.clone()))
+                .child(crate::text(FILE).key("guarded").w(tail_w + 2.0).font(style()).truncate_middle_with(opts.clone().min_head_graphemes(1)))
+                .child(crate::text(FILE).key("min_w").w(tail_w + 12.0).font(style()).truncate_middle_with(opts.clone().min_head_width(80.0)))
+                .child(crate::text("short.rs").key("min_g").w(20.0).font(style()).truncate_middle_with(MiddleTruncate::new().min_graphemes(12)))
+                .child(crate::text(PATH).key("path").w(crate::text::advance("src/components/…/Button.tsx", style()) + 16.0).font(style()).truncate_middle_with(MiddleTruncate::new().path()))
+        },
+        (400.0, 240.0),
+        Env::new(true, 2.0),
+    );
+    rt.frame(0.0);
+    let els = rt.elements();
+    let info = |k: &str| els.iter().find(|e| e.key.as_deref() == Some(k)).unwrap();
+
+    // Unelided text reports identical `text` and `displayed_text`.
+    assert_eq!(info("full").text.as_deref(), Some(FILE));
+    assert_eq!(info("full").displayed_text.as_deref(), Some(FILE));
+
+    // Unguarded emits `..._v3.pdf` at `tail_w + 1.0`; min_head_graphemes(1) falls back to end truncation.
+    assert_eq!(info("unguarded").text.as_deref(), Some(FILE));
+    assert_eq!(info("unguarded").displayed_text.as_deref(), Some("..._v3.pdf"));
+    let guarded_disp = info("guarded").displayed_text.as_deref().unwrap();
+    assert_eq!(info("guarded").text.as_deref(), Some(FILE));
+    assert!(guarded_disp.starts_with('q') && guarded_disp.ends_with("..."), "got {guarded_disp:?}");
+
+    // min_head_width(80.0) cannot be satisfied at tail_w + 12.0 -> end truncation fallback.
+    let min_w_disp = info("min_w").displayed_text.as_deref().unwrap();
+    assert!(min_w_disp.ends_with("...") && !min_w_disp.ends_with("_v3.pdf"), "got {min_w_disp:?}");
+
+    // min_graphemes(12) leaves 8-grapheme string unelided.
+    assert_eq!(info("min_g").displayed_text.as_deref(), Some("short.rs"));
+    let min_g_node = rt.tree.nodes.iter().find(|n| n.key.as_deref() == Some("min_g")).unwrap();
+    assert!(min_g_node.elided.is_none());
+
+    // Path mode keeps trailing segment and snaps prefix to a separator.
+    let path_disp = info("path").displayed_text.as_deref().unwrap();
+    assert!(path_disp.ends_with("/Button.tsx") && path_disp.contains("/…/"), "got {path_disp:?}");
+    assert_eq!(info("path").text.as_deref(), Some(PATH));
+}

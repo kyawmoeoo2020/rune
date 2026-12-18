@@ -245,6 +245,7 @@ fn same_visual_rare_semantic(a: &crate::el::VisualRare, b: &crate::el::VisualRar
         surface,
         surface_place,
         border_bottom,
+        border_linear,
         border_sides,
         border_layout,
         border_dash,
@@ -362,6 +363,7 @@ fn same_visual_rare_semantic(a: &crate::el::VisualRare, b: &crate::el::VisualRar
         }
     }) && a.surface_place == *surface_place
         && a.border_bottom == *border_bottom
+        && opt_box_eq(&a.border_linear, border_linear)
         && a.border_sides == *border_sides
         && a.border_layout == *border_layout
         && a.border_dash == *border_dash

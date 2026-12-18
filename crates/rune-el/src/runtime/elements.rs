@@ -47,6 +47,11 @@ pub struct ElementInfo {
     /// What a text element shows (none for a secure field). An element of role `"text"` drawn
     /// from several texts, such as rune-kit's `RollingText`, gives its label.
     pub text: Option<String>,
+    /// What a text element actually draws after truncation or line-clamp elision (`None` for
+    /// non-text elements, synthetic link/mark entries, and secure fields). Matches the display
+    /// string when unelided, and reconstructs `content[..head] + ellipsis + content[tail..]` when
+    /// elided.
+    pub displayed_text: Option<String>,
     pub rect: [f32; 4],
     pub target: [f32; 4],
     /// Effective opacity from [`El::opacity`], [`El::live_opacity`], [`El::group_opacity`],
@@ -73,6 +78,9 @@ pub struct ElementInfo {
     pub effective_fill: Option<Color>,
     /// Presented border colour, when this element has a non-zero border width.
     pub border_color: Option<Color>,
+    /// Presented bottom stop of a vertical [`El::border_gradient`](crate::El::border_gradient),
+    /// when this element has a non-zero border width and a vertical border gradient.
+    pub border_bottom: Option<Color>,
     pub text_color: Option<Color>,
     /// Resolved typography for text, rich text and text input elements.
     pub text_style: Option<ResolvedTextStyle>,
@@ -104,6 +112,24 @@ pub struct ElementInfo {
     pub clips: bool,
     /// Axes this element scrolls along (`[x, y]`).
     pub scroll_axes: [bool; 2],
+    /// Soft-keyboard dismissal policy on touch drags
+    /// ([`El::keyboard_dismiss_mode`](crate::El::keyboard_dismiss_mode)).
+    pub keyboard_dismiss_mode: crate::KeyboardDismissMode,
+    /// Explicit Smart Invert exemption override
+    /// ([`El::ignores_invert_colors`](crate::El::ignores_invert_colors)), or `None` when automatic.
+    pub ignores_invert_colors: Option<bool>,
+    /// Scroll-snap viewport policy ([`El::scroll_snap_type`](crate::El::scroll_snap_type)).
+    pub scroll_snap_type: crate::ScrollSnapType,
+    /// Scroll-snap item alignment `[x, y]` ([`El::scroll_snap_align`](crate::El::scroll_snap_align)).
+    pub scroll_snap_align: [crate::ScrollSnapAlign; 2],
+    /// Scroll-snap item stop rule ([`El::scroll_snap_stop`](crate::El::scroll_snap_stop)).
+    pub scroll_snap_stop: crate::ScrollSnapStop,
+    /// Scroll-snap item margin `[top, right, bottom, left]` in points
+    /// ([`El::scroll_snap_margin`](crate::El::scroll_snap_margin)).
+    pub scroll_snap_margin: [f32; 4],
+    /// Explicit scroll-snap viewport padding `[top, right, bottom, left]` in points
+    /// ([`El::scroll_padding`](crate::El::scroll_padding)), or `None` when unset.
+    pub scroll_padding: Option<[f32; 4]>,
     /// Whether this element paints above siblings ([`El::raise`]).
     pub raised: bool,
     pub hover: f32,
