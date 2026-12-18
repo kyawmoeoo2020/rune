@@ -14,7 +14,7 @@ use crate::fonts::locale::Synthesis;
 
 use super::super::analyze::CharInfo;
 use super::super::ascii_table::AsciiShapeTable;
-use super::super::shaped::{Glyph, L1_ENTRY_INDEX_MASK, L1_ENTRY_X9_BIT, RUN_FLAG_HAS_MULTI_SPAN, RUN_FLAG_IS_EMOJI, ShapedCluster, ShapedFace, ShapedParagraphBuilder, ShapedRun};
+use super::super::shaped::{Glyph, L1_ENTRY_INDEX_MASK, L1_ENTRY_X9_BIT, RUN_FLAG_COMPLEX_MARKS, RUN_FLAG_HAS_MULTI_SPAN, RUN_FLAG_IS_EMOJI, ShapedCluster, ShapedFace, ShapedParagraphBuilder, ShapedRun};
 use super::super::spans::SpanInput;
 use super::super::unicode::{
     EmojiDFA, EmojiPresentationStyle, Whitespace, contributes_to_shaping,
@@ -206,6 +206,7 @@ pub fn emit_shaped_run(
     units_per_em: f32,
     bidi_level: BidiLevel,
     is_emoji: bool,
+    complex_marks: bool,
     glyph_infos: &[GlyphInfo],
     glyph_positions: &[GlyphPosition],
     normalized_coords: &[F2Dot14],
@@ -249,6 +250,7 @@ pub fn emit_shaped_run(
     let mut flags = 0_u16;
     if run_multi_span { flags |= RUN_FLAG_HAS_MULTI_SPAN; }
     if is_emoji { flags |= RUN_FLAG_IS_EMOJI; }
+    if complex_marks { flags |= RUN_FLAG_COMPLEX_MARKS; }
 
     builder.run_style_indices.push(run_style_idx);
     builder.runs.push(ShapedRun {

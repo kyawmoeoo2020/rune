@@ -96,23 +96,15 @@ fn box_drawing_characters_are_not_collision_guarded() {
     assert!(crate::fonts::fallback::is_collision_guarded_symbol('\u{20E3}'));
 }
 
-/// Builds an `mkmk`-free Arabic SFNT font from `PLEX` (keeping `PLEX`'s `GPOS` table so
-/// HarfRust does not run fallback mark stacking, while remapping `U+0628`/`U+064E`/`U+0651` to
-/// `PLEX`'s `a`/`U+0308`/`U+0304` glyphs for deterministic native RTL `[mark2, mark1, base]`).
-fn make_mkmk_free_arabic_plex() -> Vec<u8> {
-    let cm = FontRef::from_data(PLEX).unwrap().cmap().unwrap();
-    let gid = |ch| u32::from(cm.map(ch).filter(|&g| g != GlyphId::NOTDEF).unwrap().to_u16());
-    let entries = [
-        (0x0628u32, gid('a')),
-        (0x064Eu32, gid('\u{0308}')),
-        (0x0651u32, gid('\u{0304}')),
-    ];
+/// Builds an SFNT font from `PLEX` with only `entries` in its `cmap`, dropping `GSUB` and
+/// optionally `GPOS` so `rune-font`'s complex shaper owns the glyph positions.
+fn make_plex_with_cmap(entries: &[(u32, u32)], drop_gpos: bool) -> Vec<u8> {
     let num = u16::from_be_bytes([PLEX[4], PLEX[5]]) as usize;
     let mut tables: Vec<([u8; 4], Vec<u8>)> = PLEX[12..12 + num * 16]
         .as_chunks::<16>().0.iter()
         .filter_map(|rec| {
             let tag: [u8; 4] = rec[0..4].try_into().unwrap();
-            if matches!(&tag, b"cmap" | b"GSUB") { return None; }
+            if matches!(&tag, b"cmap" | b"GSUB") || (drop_gpos && tag == *b"GPOS") { return None; }
             let off = u32::from_be_bytes(rec[8..12].try_into().unwrap()) as usize;
             let len = u32::from_be_bytes(rec[12..16].try_into().unwrap()) as usize;
             Some((tag, PLEX[off..off + len].to_vec()))
@@ -124,7 +116,7 @@ fn make_mkmk_free_arabic_plex() -> Vec<u8> {
     cmap.extend_from_slice(&12u32.to_be_bytes());
     for v in [12u16, 0] { cmap.extend_from_slice(&v.to_be_bytes()); }
     for v in [sub_len, 0, entries.len() as u32] { cmap.extend_from_slice(&v.to_be_bytes()); }
-    for (cp, gid) in entries {
+    for &(cp, gid) in entries {
         for v in [cp, cp, gid] { cmap.extend_from_slice(&v.to_be_bytes()); }
     }
     tables.push((*b"cmap", cmap));
@@ -146,6 +138,54 @@ fn make_mkmk_free_arabic_plex() -> Vec<u8> {
         out.resize((out.len() + 3) & !3, 0);
     }
     out
+}
+
+/// Builds an `mkmk`-free Arabic SFNT font from `PLEX` (keeping `PLEX`'s `GPOS` table so
+/// HarfRust does not run fallback mark stacking, while remapping `U+0628`/`U+064E`/`U+0651` to
+/// `PLEX`'s `a`/`U+0308`/`U+0304` glyphs for deterministic native RTL `[mark2, mark1, base]`).
+fn make_mkmk_free_arabic_plex() -> Vec<u8> {
+    let cm = FontRef::from_data(PLEX).unwrap().cmap().unwrap();
+    let gid = |ch| u32::from(cm.map(ch).filter(|&g| g != GlyphId::NOTDEF).unwrap().to_u16());
+    make_plex_with_cmap(
+        &[(0x0628, gid('a')), (0x064E, gid('\u{0308}')), (0x0651, gid('\u{0304}'))],
+        false,
+    )
+}
+
+/// Maps Myanmar base `က` to PLEX's descender `g`, and below-base medial `ွ` to PLEX's zero-advance
+/// dot-below mark whose ink overlaps the base descender.
+fn make_myanmar_mark_plex() -> Vec<u8> {
+    let cm = FontRef::from_data(PLEX).unwrap().cmap().unwrap();
+    let gid = |ch| u32::from(cm.map(ch).filter(|&g| g != GlyphId::NOTDEF).unwrap().to_u16());
+    make_plex_with_cmap(&[(0x1000, gid('g')), (0x103D, gid('\u{0323}'))], true)
+}
+
+#[test]
+fn complex_script_below_mark_keeps_shaped_position() {
+    let mut ts = TextSystem::with_config(
+        crate::FontConfig::new()
+            .with_font(make_myanmar_mark_plex())
+            .families("IBM Plex Mono", "IBM Plex Mono")
+            .system_fonts(false),
+    );
+    let layout = ts.layout_rich("\u{1000}\u{103D}", &[], TextStyle::new(14.0, 400.0).mono(), 1.5, None);
+    let mut found = false;
+    for line in layout.lines() {
+        for item in line.items() {
+            let PositionedItem::GlyphRun(gr) = item else { continue };
+            let run = gr.run();
+            assert_ne!(run.raw().flags & crate::engine::shaped::RUN_FLAG_COMPLEX_MARKS, 0);
+            let glyphs: Vec<_> = gr.glyphs().collect();
+            assert_eq!(glyphs.len(), 2);
+            assert!(glyphs[0].advance > 0.0 && glyphs[1].advance == 0.0);
+            assert!(run_mark_y_offsets(&gr).is_none(), "complex-script below mark must keep its shaped Y");
+            let mut mark_y = super::RunMarkY::new(&gr);
+            assert_eq!(mark_y.next_y(&gr, glyphs[0]).to_bits(), glyphs[0].y.to_bits());
+            assert_eq!(mark_y.next_y(&gr, glyphs[1]).to_bits(), glyphs[1].y.to_bits());
+            found = true;
+        }
+    }
+    assert!(found, "expected a shaped run for ကွ");
 }
 
 #[test]

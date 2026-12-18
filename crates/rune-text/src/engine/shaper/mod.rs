@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rune_font::{
-    BufferClusterLevel, Direction, F2Dot14, Feature as FontFeature, FontRef,
+    BufferClusterLevel, ComplexShaper, Direction, F2Dot14, Feature as FontFeature, FontRef,
     Language as FontLanguage, ShapeOptions, ShapePlan, ShaperData, ShaperInstance, Tag,
     UnicodeBuffer, Variation as FontVariation, tags,
 };
@@ -641,10 +641,17 @@ impl Shaper {
             self.last_ascii_table = Some((Arc::clone(table), style.font_size / upem));
         }
         let metrics_index = builder.intern_metrics(metrics);
+        let complex_marks = !matches!(
+            ComplexShaper::from_script(hb_script),
+            ComplexShaper::Default
+                | ComplexShaper::Arabic { .. }
+                | ComplexShaper::Hebrew
+                | ComplexShaper::Hangul
+        );
         emit_shaped_run(
             builder, text, byte_range, char_range, analysis.char_info(),
             flattened.char_style_indices, style, run_style_idx, face_id, metrics_index,
-            upem, bidi_level, is_emoji, gbuf.glyph_infos(), gbuf.glyph_positions(),
+            upem, bidi_level, is_emoji, complex_marks, gbuf.glyph_infos(), gbuf.glyph_positions(),
             coords, &mut self.char_bytes_scratch,
         );
         self.buffer = Some(gbuf.clear());
