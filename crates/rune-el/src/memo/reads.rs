@@ -5,8 +5,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::runtime::layout_read::{
-    LayoutRects, SELECTION, Same, TOUCH_SELECTION, anchor_key, boxes_moved, field_selection_key,
-    field_selection_of, moved, note_read, seen_placement, seen_rect, touch_selection_moved,
+    LayoutRects, SELECTION, Same, TOUCH_SELECTION, anchor_key, boxes_moved,
+    field_selection_bounds_key, field_selection_bounds_of, field_selection_key, field_selection_of,
+    moved, note_read, seen_placement, seen_rect, touch_selection_moved,
 };
 
 use super::SCOPES;
@@ -17,7 +18,7 @@ mod dep_scratch;
 #[doc(hidden)] pub use api::{
     read_a11y_active, read_anchor_placement, read_caret, read_clock_generation, read_edr_headroom,
     read_external_generation,
-    read_field_selection, read_keyboard_resizes_viewport, read_layout, read_layout_with,
+    read_field_selection, read_field_selection_bounds, read_keyboard_resizes_viewport, read_layout, read_layout_with,
     read_network_status, read_popup_open, read_selection, read_shader_status,
     read_shortcuts_inhibit_status, read_system_chrome, read_touch_selection,
     read_unoccluded_viewport_size, read_visible_viewport, read_wall_wake, read_window_focused,
@@ -43,6 +44,8 @@ pub use api::{
     Selection(Rc<[[f32; 4]]>),
     /// A `Cx::field_selection_rects` read: the key, and the boxes it returned.
     FieldSelection(Rc<str>, Rc<[[f32; 4]]>),
+    /// A `Cx::field_selection_bounds` read: the key, and the union rect it returned.
+    FieldSelectionBounds(Rc<str>, Option<[f32; 4]>),
     /// A `Cx::touch_selection_snapshot` read, and the snapshot it returned.
     TouchSelection(Option<crate::TouchSelectionSnapshot>),
     /// A `Cx::window_size` read, and the content size in view points it returned.
@@ -93,6 +96,7 @@ impl PartialEq for Read {
             (Read::AnchorPlacement(a, x), Read::AnchorPlacement(b, y)) => a == b && x == y,
             (Read::Selection(a), Read::Selection(b)) => a == b,
             (Read::FieldSelection(a, x), Read::FieldSelection(b, y)) => a == b && x == y,
+            (Read::FieldSelectionBounds(a, x), Read::FieldSelectionBounds(b, y)) => a == b && x == y,
             (Read::TouchSelection(a), Read::TouchSelection(b)) => a == b,
             (Read::WindowSize(a), Read::WindowSize(b)) => a == b,
             (Read::WindowWidth(a), Read::WindowWidth(b)) => a == b,
@@ -135,6 +139,7 @@ impl Seen {
             Read::AnchorPlacement(key, p) => seen_placement(&self.layout, key) == *p,
             Read::Selection(boxes) => !boxes_moved(boxes, &self.layout.selection),
             Read::FieldSelection(key, boxes) => !boxes_moved(boxes, field_selection_of(&self.layout.field_selection, key)),
+            Read::FieldSelectionBounds(key, bounds) => !moved(*bounds, field_selection_bounds_of(&self.layout.field_selection_bounds, key)),
             Read::TouchSelection(snap) => !touch_selection_moved(snap.as_ref(), self.layout.touch_selection.as_deref()),
             Read::WindowSize(size) => self.window_size == *size,
             Read::WindowWidth(width) => self.window_size.0 == *width,
@@ -176,6 +181,7 @@ impl Seen {
             Read::AnchorPlacement(k, _) => note_read(&mut replayed.layout, &anchor_key(k), None),
             Read::Selection(_) => note_read(&mut replayed.layout, SELECTION, None),
             Read::FieldSelection(k, _) => note_read(&mut replayed.layout, &field_selection_key(k), None),
+            Read::FieldSelectionBounds(k, _) => note_read(&mut replayed.layout, &field_selection_bounds_key(k), None),
             Read::TouchSelection(_) => note_read(&mut replayed.layout, TOUCH_SELECTION, None),
             Read::WindowWidth(_) => replayed.window_size.width = true,
             Read::WindowHeight(_) => replayed.window_size.height = true,
@@ -429,7 +435,8 @@ fn reads_vec_bytes(r: &Reads) -> usize {
             Read::Caret(k, _)
             | Read::Layout(k, _)
             | Read::LayoutWith(k, _, _)
-            | Read::AnchorPlacement(k, _) => rc_str_share(k),
+            | Read::AnchorPlacement(k, _)
+            | Read::FieldSelectionBounds(k, _) => rc_str_share(k),
             Read::FieldSelection(k, s) => rc_str_share(k).saturating_add(rc_boxes_share(s)),
             Read::Selection(s) => rc_boxes_share(s),
             _ => 0,

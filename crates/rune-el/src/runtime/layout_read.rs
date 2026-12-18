@@ -31,8 +31,9 @@ use super::{HashMap, cx, selection_rects, touch_ui};
 
 mod cx_reads;
 #[doc(hidden)] pub use selection_rects::{
-    FieldSelection, SELECTION, SelectedRange, boxes_moved, field_selection_key,
-    field_selection_of, field_selection_read_key,
+    FieldSelection, FieldSelectionBounds, SELECTION, SelectedRange, boxes_moved,
+    field_selection_bounds_key, field_selection_bounds_of, field_selection_bounds_read_key,
+    field_selection_key, field_selection_of, field_selection_read_key, is_field_selection_read_key,
 };
 #[doc(hidden)] pub use touch_ui::{TOUCH_SELECTION, touch_selection_moved};
 
@@ -187,6 +188,7 @@ impl LayoutRead {
     #[doc(hidden)] pub placements: Rc<HashMap<String, Option<(crate::Side, crate::Align)>>>,
     pub selection: Rc<[[f32; 4]]>,
     #[doc(hidden)] pub field_selection: FieldSelection,
+    #[doc(hidden)] pub field_selection_bounds: FieldSelectionBounds,
     pub touch_selection: Option<Rc<crate::TouchSelectionSnapshot>>,
 }
 

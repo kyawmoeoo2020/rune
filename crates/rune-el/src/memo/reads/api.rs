@@ -120,6 +120,11 @@ use crate::runtime::layout_read::{scoped_key, size, window_key};
     record(|| Read::FieldSelection(Rc::from(key), boxes.clone()));
 }
 
+/// Records a `Cx::field_selection_bounds` read for the memo building, if any.
+#[doc(hidden)] pub fn read_field_selection_bounds(key: &str, bounds: Option<[f32; 4]>) {
+    record(|| Read::FieldSelectionBounds(Rc::from(key), bounds));
+}
+
 /// Records a `Cx::touch_selection_snapshot` read for the memo building, if any.
 #[doc(hidden)] pub fn read_touch_selection(snapshot: Option<crate::TouchSelectionSnapshot>) {
     record(|| Read::TouchSelection(snapshot));

@@ -2,9 +2,13 @@
 
 use super::*;
 
+mod bounds;
 mod geometry;
 pub(super) mod waiting;
 mod waiting_wrap;
+
+#[doc(hidden)] pub use bounds::RangeBoundsCache;
+#[cfg(test)] pub(super) use bounds::take_range_bounds_para_visits;
 
 impl<'a> TextFlow<'a> {
     /// Whether this flow lays text out across multiple side-by-side columns.

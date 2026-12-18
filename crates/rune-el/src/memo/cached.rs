@@ -637,6 +637,7 @@ fn report_miss(key: &str, same_version: bool, same_provided: bool, reads: &Reads
             Read::AnchorPlacement(k, _) => format!("anchor_placement {k}"),
             Read::Selection(_) => "selection".into(),
             Read::FieldSelection(k, _) => format!("field_selection {k}"),
+            Read::FieldSelectionBounds(k, _) => format!("field_selection_bounds {k}"),
             Read::TouchSelection(_) => "touch_selection".into(),
             Read::WindowSize(_) => "window_size".into(),
             Read::WindowWidth(_) => "window_width".into(),
